@@ -14,8 +14,32 @@
 #    limitations under the License.
 #
 
-FROM openjdk:25
-COPY . /usr/src/myapp
-WORKDIR /usr/src/myapp
-RUN ./mvnw clean package
-CMD ./mvnw cargo:run -P tomcat9
+#FROM openjdk:25
+#COPY . /usr/src/myapp
+#WORKDIR /usr/src/myapp
+#RUN ./mvnw clean package
+#CMD ./mvnw cargo:run -P tomcat9
+
+FROM maven:3.9-eclipse-temurin-17 AS builder
+
+WORKDIR /app
+
+COPY pom.xml .
+COPY src ./src
+
+RUN mvn -B clean package
+
+RUN WAR_FILE="$(find target -maxdepth 1 -name '*.war' -print -quit)" \
+    && test -n "$WAR_FILE" \
+    && cp "$WAR_FILE" /tmp/jpetstore.war
+
+FROM tomcat:9.0-jdk17-temurin
+
+RUN rm -rf /usr/local/tomcat/webapps/*
+
+COPY --from=builder /tmp/jpetstore.war \
+    /usr/local/tomcat/webapps/jpetstore.war
+
+EXPOSE 8080
+
+CMD ["catalina.sh", "run"]
